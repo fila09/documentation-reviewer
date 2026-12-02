@@ -39,6 +39,10 @@ afterEach(() => cleanup());
 describe('text review', () => {
   beforeEach(() => {
     window.reviewer = {
+      getUserWords: vi.fn().mockResolvedValue([]),
+      setUserWords: vi.fn(),
+      getUserTerminology: vi.fn().mockResolvedValue([]),
+      setUserTerminology: vi.fn(),
       selectProject: vi.fn().mockResolvedValue({
         projectRoot: 'C:\\project',
         suggestedDocsRoot: 'C:\\project\\docs\\ru',

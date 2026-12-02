@@ -5,6 +5,8 @@
   "description": "ДокРевью — локальный read-only ревьюер технической документации",
   "main": "./out/main/index.js",
   "scripts": {
+    "reviewer:typecheck": "tsc --noEmit",
+    "reviewer:smoke:dictionary": "electron tests/electron/dictionary.cjs",
     "reviewer:dev": "electron-vite build && electron .",
     "reviewer:build": "electron-vite build",
     "reviewer:test": "vitest run",
