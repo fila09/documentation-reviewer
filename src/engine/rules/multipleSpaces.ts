@@ -2,20 +2,7 @@ import type {ReviewRule} from './index';
 
 const pattern = /\S {2,}\S/u;
 
-function textSegmentsOutsideInlineCode(sourceLine: string): string[] {
-  const segments: string[] = [];
-  const pattern = /(`+)(.*?)\1/g;
-  let start = 0;
 
-  for (const match of sourceLine.matchAll(pattern)) {
-    const index = match.index ?? 0;
-    segments.push(sourceLine.slice(start, index));
-    start = index + match[0].length;
-  }
-
-  segments.push(sourceLine.slice(start));
-  return segments;
-}
 
 function isTableRow(line: string): boolean {
   const trimmed = line.trim();
@@ -33,7 +20,7 @@ export const multipleSpacesRule: ReviewRule = {
         const sourceLine = sourceLines[index] ?? lineText;
         if (isTableRow(sourceLine)) return [];
 
-        for (const segment of textSegmentsOutsideInlineCode(sourceLine)) {
+        for (const segment of document.proseSegments[index]) {
           const withoutIndent = segment.replace(/^\s+/, '');
           if (!pattern.test(withoutIndent)) continue;
 

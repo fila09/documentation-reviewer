@@ -1,22 +1,6 @@
 import type {ReviewRule} from './index';
 
 const repeatedWordPattern = /(^|[^\p{L}\p{N}_-])([\p{L}\p{N}_-]+)(\s+)\2(?=$|[^\p{L}\p{N}_-])/iu;
-const inlineCodePattern = /(`+)(.*?)\1/g;
-
-function textSegmentsOutsideInlineCode(sourceLine: string): string[] {
-  const segments: string[] = [];
-  let start = 0;
-
-  for (const match of sourceLine.matchAll(inlineCodePattern)) {
-    const index = match.index ?? 0;
-    segments.push(sourceLine.slice(start, index));
-    start = index + match[0].length;
-  }
-
-  segments.push(sourceLine.slice(start));
-  return segments;
-}
-
 export const repeatedWordRule: ReviewRule = {
   id: 'repeated-word',
   run({documents}) {
@@ -29,7 +13,7 @@ export const repeatedWordRule: ReviewRule = {
 
         const sourceLine = sourceLines[index] ?? lineText;
 
-        for (const segment of textSegmentsOutsideInlineCode(sourceLine)) {
+        for (const segment of document.proseSegments[index]) {
           const match = segment.match(repeatedWordPattern);
           if (!match) continue;
 

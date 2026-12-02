@@ -1,3 +1,4 @@
+"use strict";
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -95,32 +96,89 @@ var reviewerConfig = {
 };
 
 // src/engine/parser.ts
-function maskInlineCode(line) {
-  return line.replace(/(`+)(.*?)\1/g, (match) => " ".repeat(match.length));
-}
-function analysisLines(content) {
-  const sourceLines = content.split(/\r?\n/);
-  let fence = null;
-  return sourceLines.map((line) => {
-    const fenceMatch = line.match(/^\s{0,3}(`{3,}|~{3,})/);
-    if (fenceMatch) {
-      const marker = fenceMatch[1][0];
-      const length = fenceMatch[1].length;
-      if (!fence) {
-        fence = { marker, length };
-        return "";
-      }
-      if (fence.marker === marker && length >= fence.length) {
-        fence = null;
-        return "";
-      }
+function markdownContainer(line) {
+  let text = line.replace(/\t/g, "    ");
+  let quoteDepth = 0;
+  let indentation = 0;
+  let listIndent = null;
+  while (true) {
+    const quote = text.match(/^( *)(> ?)/);
+    if (quote) {
+      indentation += quote[1].length;
+      quoteDepth++;
+      text = text.slice(quote[0].length);
+      continue;
     }
-    if (fence) return "";
-    return maskInlineCode(line);
-  });
+    const list = text.match(/^( *)(?:[-+*]|\d+[.)]) +/);
+    if (list) {
+      listIndent = indentation + list[0].length;
+      text = text.slice(list[0].length);
+      continue;
+    }
+    break;
+  }
+  indentation += text.match(/^ */)[0].length;
+  return { text, quoteDepth, indentation, listIndent };
+}
+function analysisContent(content) {
+  let fence = null;
+  let list = null;
+  let previousBlank = true;
+  let indentedCode = false;
+  let tableDepth = 0;
+  const blockMasked = content.split(/\r?\n/).map((line) => {
+    const context = markdownContainer(line);
+    const isBlank = !line.trim();
+    const match = context.text.match(/^\s*(`{3,}|~{3,})(.*)$/);
+    if (fence && (context.quoteDepth < fence.quoteDepth || !isBlank && fence.listIndent !== null && context.indentation < fence.listIndent)) {
+      fence = null;
+      previousBlank = true;
+    }
+    if (fence) {
+      if (match && context.listIndent === null && match[1][0] === fence.marker && match[1].length >= fence.length && !match[2].trim()) fence = null;
+      return "\0".repeat(line.length);
+    }
+    if (context.listIndent !== null) list = { indent: context.listIndent, quoteDepth: context.quoteDepth };
+    else if (!isBlank && list && (context.indentation < list.indent || context.quoteDepth !== list.quoteDepth)) list = null;
+    if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
+      fence = { marker: match[1][0], length: match[1].length, quoteDepth: context.quoteDepth, listIndent: list?.indent ?? null };
+      indentedCode = false;
+      return "\0".repeat(line.length);
+    }
+    const codeIndent = (list?.indent ?? 0) + 4;
+    if (!tableDepth && context.listIndent === null && context.indentation >= codeIndent && (previousBlank || indentedCode)) {
+      indentedCode = true;
+      previousBlank = false;
+      return "\0".repeat(line.length);
+    }
+    if (!isBlank) indentedCode = false;
+    if (/^\s*#\|\s*$/.test(context.text)) tableDepth++;
+    if (/^\s*\|#\s*$/.test(context.text)) tableDepth = Math.max(0, tableDepth - 1);
+    previousBlank = isBlank;
+    return line;
+  }).join("\n");
+  const runs = [...blockMasked.matchAll(/`+/g)];
+  const chars = blockMasked.split("");
+  for (let i = 0; i < runs.length; i++) {
+    const opening = runs[i];
+    let slashes = 0;
+    for (let n = opening.index - 1; n >= 0 && blockMasked[n] === "\\"; n--) slashes++;
+    if (slashes % 2) continue;
+    let end = i + 1;
+    while (end < runs.length && runs[end][0].length !== opening[0].length) end++;
+    if (end === runs.length) continue;
+    const from = opening.index;
+    const to = runs[end].index + runs[end][0].length;
+    if (blockMasked.slice(from, to).includes("\0") || /\n\s*\n/.test(blockMasked.slice(from, to))) continue;
+    for (let n = from; n < to; n++) if (chars[n] !== "\n") chars[n] = "\0";
+    i = end;
+  }
+  return chars.join("");
 }
 function parseMarkdown(file) {
-  const lines = analysisLines(file.content);
+  const masked = analysisContent(file.content).split("\n");
+  const proseSegments = masked.map((line) => line.split(/\0+/));
+  const lines = masked.map((line) => line.replace(/\0/g, " "));
   const links = [];
   const anchors = [];
   lines.forEach((lineText, index) => {
@@ -143,7 +201,7 @@ function parseMarkdown(file) {
       });
     }
   });
-  return { file, links, anchors, lines };
+  return { file, links, anchors, lines, proseSegments };
 }
 
 // src/engine/reporter.ts
@@ -238,18 +296,6 @@ var mixedAlphabetRule = {
 
 // src/engine/rules/multipleSpaces.ts
 var pattern = /\S {2,}\S/u;
-function textSegmentsOutsideInlineCode(sourceLine) {
-  const segments = [];
-  const pattern3 = /(`+)(.*?)\1/g;
-  let start = 0;
-  for (const match of sourceLine.matchAll(pattern3)) {
-    const index = match.index ?? 0;
-    segments.push(sourceLine.slice(start, index));
-    start = index + match[0].length;
-  }
-  segments.push(sourceLine.slice(start));
-  return segments;
-}
 function isTableRow(line) {
   const trimmed = line.trim();
   return trimmed.startsWith("|") && trimmed.endsWith("|");
@@ -263,7 +309,7 @@ var multipleSpacesRule = {
         if (!lineText) return [];
         const sourceLine = sourceLines[index] ?? lineText;
         if (isTableRow(sourceLine)) return [];
-        for (const segment of textSegmentsOutsideInlineCode(sourceLine)) {
+        for (const segment of document.proseSegments[index]) {
           const withoutIndent = segment.replace(/^\s+/, "");
           if (!pattern.test(withoutIndent)) continue;
           return [{
@@ -286,18 +332,6 @@ var multipleSpacesRule = {
 
 // src/engine/rules/spaceBeforePunctuation.ts
 var pattern2 = /\s+[,.!?;:](?=\s|$)/u;
-function textSegmentsOutsideInlineCode2(sourceLine) {
-  const segments = [];
-  const pattern3 = /(`+)(.*?)\1/g;
-  let start = 0;
-  for (const match of sourceLine.matchAll(pattern3)) {
-    const index = match.index ?? 0;
-    segments.push(sourceLine.slice(start, index));
-    start = index + match[0].length;
-  }
-  segments.push(sourceLine.slice(start));
-  return segments;
-}
 var spaceBeforePunctuationRule = {
   id: "space-before-punctuation",
   run({ documents }) {
@@ -306,7 +340,7 @@ var spaceBeforePunctuationRule = {
       return document.lines.flatMap((lineText, index) => {
         if (!lineText) return [];
         const sourceLine = sourceLines[index] ?? lineText;
-        for (const segment of textSegmentsOutsideInlineCode2(sourceLine)) {
+        for (const segment of document.proseSegments[index]) {
           if (!pattern2.test(segment)) continue;
           return [{
             ruleId: "space-before-punctuation",
@@ -562,18 +596,6 @@ var skippedHeadingLevelRule = {
 
 // src/engine/rules/repeatedWord.ts
 var repeatedWordPattern = /(^|[^\p{L}\p{N}_-])([\p{L}\p{N}_-]+)(\s+)\2(?=$|[^\p{L}\p{N}_-])/iu;
-var inlineCodePattern = /(`+)(.*?)\1/g;
-function textSegmentsOutsideInlineCode3(sourceLine) {
-  const segments = [];
-  let start = 0;
-  for (const match of sourceLine.matchAll(inlineCodePattern)) {
-    const index = match.index ?? 0;
-    segments.push(sourceLine.slice(start, index));
-    start = index + match[0].length;
-  }
-  segments.push(sourceLine.slice(start));
-  return segments;
-}
 var repeatedWordRule = {
   id: "repeated-word",
   run({ documents }) {
@@ -582,7 +604,7 @@ var repeatedWordRule = {
       return document.lines.flatMap((lineText, index) => {
         if (!lineText) return [];
         const sourceLine = sourceLines[index] ?? lineText;
-        for (const segment of textSegmentsOutsideInlineCode3(sourceLine)) {
+        for (const segment of document.proseSegments[index]) {
           const match = segment.match(repeatedWordPattern);
           if (!match) continue;
           return [{
@@ -628,7 +650,18 @@ function makeBlock(document, startLine, sourceLines, normalizedValue) {
   };
 }
 function extractBlocks(document) {
-  const lines = document.file.content.split(/\r?\n/);
+  let tableDepth = 0;
+  const tableLines = /* @__PURE__ */ new Set();
+  document.lines.forEach((line, index2) => {
+    if (/^\s*#\|\s*$/.test(line)) tableDepth++;
+    if (tableDepth || /^\s*\|/.test(line)) tableLines.add(index2);
+    if (/^\s*\|#\s*$/.test(line)) tableDepth = Math.max(0, tableDepth - 1);
+    if (/^\s*\|?\s*:?-+:?\s*\|(?:\s*:?-+:?\s*\|?)+\s*$/.test(line)) {
+      tableLines.add(index2 - 1);
+      for (let n = index2; n < document.lines.length && document.lines[n].includes("|") && document.lines[n].trim(); n++) tableLines.add(n);
+    }
+  });
+  const lines = document.lines.map((line, index2) => tableLines.has(index2) ? "" : line);
   const blocks = [];
   let index = 0;
   while (index < lines.length) {
@@ -639,34 +672,6 @@ function extractBlocks(document) {
     }
     if (headingPattern2.test(line) || includePattern.test(line)) {
       index += 1;
-      continue;
-    }
-    const fence = line.match(fencePattern);
-    if (fence) {
-      const marker = fence[1][0];
-      const markerLength = fence[1].length;
-      const start2 = index;
-      const sourceLines2 = [line];
-      const codeLines = [];
-      index += 1;
-      while (index < lines.length) {
-        const current = lines[index];
-        sourceLines2.push(current);
-        const closing = current.match(fencePattern);
-        if (closing && closing[1][0] === marker && closing[1].length >= markerLength) {
-          index += 1;
-          break;
-        }
-        codeLines.push(current);
-        index += 1;
-      }
-      const block2 = makeBlock(
-        document,
-        start2 + 1,
-        sourceLines2,
-        codeLines.map((value) => value.trimEnd()).join("\n").trim()
-      );
-      if (block2) blocks.push(block2);
       continue;
     }
     if (listItemPattern.test(line)) {
@@ -832,6 +837,7 @@ async function reviewProject(projectRoot, docsRoot) {
     projectRoot: resolved.projectRoot,
     docsRoot: resolved.docsRoot,
     checkedFiles: scanResult.files.length,
+    checkedFilePaths: scanResult.files.map((file) => file.relativePath),
     findings: sortFindings(findings),
     diagnostics
   };
@@ -840,6 +846,7 @@ async function reviewProject(projectRoot, docsRoot) {
 // extensions/vscode/src/diagnostics.ts
 var categoryLabels = {
   structure: "\u0421\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430",
+  text: "\u0422\u0435\u043A\u0441\u0442",
   style: "\u0421\u0442\u0438\u043B\u044C",
   terminology: "\u0422\u0435\u0440\u043C\u0438\u043D\u043E\u043B\u043E\u0433\u0438\u044F",
   markdown: "Markdown",

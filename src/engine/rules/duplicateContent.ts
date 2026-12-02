@@ -44,7 +44,19 @@ function makeBlock(
 }
 
 function extractBlocks(document: ParsedDocument): ComparableBlock[] {
-  const lines = document.file.content.split(/\r?\n/);
+  let tableDepth = 0;
+  const tableLines = new Set<number>();
+  document.lines.forEach((line, index) => {
+    if (/^\s*#\|\s*$/.test(line)) tableDepth++;
+    if (tableDepth || /^\s*\|/.test(line)) tableLines.add(index);
+    if (/^\s*\|#\s*$/.test(line)) tableDepth = Math.max(0, tableDepth - 1);
+    // GFM tables may omit their outer pipes.
+    if (/^\s*\|?\s*:?-+:?\s*\|(?:\s*:?-+:?\s*\|?)+\s*$/.test(line)) {
+      tableLines.add(index - 1);
+      for (let n = index; n < document.lines.length && document.lines[n].includes('|') && document.lines[n].trim(); n++) tableLines.add(n);
+    }
+  });
+  const lines = document.lines.map((line, index) => tableLines.has(index) ? '' : line);
   const blocks: ComparableBlock[] = [];
   let index = 0;
 
@@ -58,39 +70,6 @@ function extractBlocks(document: ParsedDocument): ComparableBlock[] {
 
     if (headingPattern.test(line) || includePattern.test(line)) {
       index += 1;
-      continue;
-    }
-
-    const fence = line.match(fencePattern);
-    if (fence) {
-      const marker = fence[1][0];
-      const markerLength = fence[1].length;
-      const start = index;
-      const sourceLines = [line];
-      const codeLines: string[] = [];
-      index += 1;
-
-      while (index < lines.length) {
-        const current = lines[index];
-        sourceLines.push(current);
-        const closing = current.match(fencePattern);
-
-        if (closing && closing[1][0] === marker && closing[1].length >= markerLength) {
-          index += 1;
-          break;
-        }
-
-        codeLines.push(current);
-        index += 1;
-      }
-
-      const block = makeBlock(
-        document,
-        start + 1,
-        sourceLines,
-        codeLines.map((value) => value.trimEnd()).join('\n').trim(),
-      );
-      if (block) blocks.push(block);
       continue;
     }
 

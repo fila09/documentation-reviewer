@@ -1,3 +1,4 @@
+import {readUserTerminology, updateUserTerminology} from './userTerminology';
 import {dialog, ipcMain} from 'electron';
 import {readUserWords, updateUserWords} from './userDictionary';
 import {resolveProjectPaths, suggestDefaultDocsRoot} from '../engine/projectPaths';
@@ -6,6 +7,8 @@ import {reviewTextFile, reviewTextProject} from '../engine/textReviewProject';
 import type {ProjectSelection} from '../shared/reviewer-api';
 
 export function registerReviewerIpc(): void {
+  ipcMain.handle('reviewer:user-terminology:get', () => readUserTerminology());
+  ipcMain.handle('reviewer:user-terminology:set', (_event, rules: unknown) => updateUserTerminology(rules));
   ipcMain.handle('reviewer:user-words:get', () => readUserWords());
   ipcMain.handle('reviewer:user-words:set', (_event, words: unknown) => updateUserWords(words));
   ipcMain.handle('reviewer:select-project', async (): Promise<ProjectSelection | null> => {
@@ -80,7 +83,7 @@ export function registerReviewerIpc(): void {
       throw new Error('Не выбрана папка документации.');
     }
 
-    return reviewTextProject(projectRoot, docsRoot, await readUserWords());
+    return reviewTextProject(projectRoot, docsRoot, await readUserWords(), await readUserTerminology());
   });
 
   ipcMain.handle('reviewer:run-text-file', async (
@@ -99,7 +102,7 @@ export function registerReviewerIpc(): void {
       throw new Error('Не выбран файл документации.');
     }
 
-    return reviewTextFile(projectRoot, docsRoot, relativePath, await readUserWords());
+    return reviewTextFile(projectRoot, docsRoot, relativePath, await readUserWords(), await readUserTerminology());
   });
 
 }

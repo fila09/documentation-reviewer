@@ -1,3 +1,4 @@
+import type {UserTermRule} from '../shared/userTerminology';
 import {contextBridge, ipcRenderer} from 'electron';
 
 ipcRenderer.on('reviewer:navigate', (_event, page: unknown) => {
@@ -7,6 +8,8 @@ ipcRenderer.on('reviewer:navigate', (_event, page: unknown) => {
 });
 
 contextBridge.exposeInMainWorld('reviewer', {
+  getUserTerminology: (): Promise<UserTermRule[]> => ipcRenderer.invoke('reviewer:user-terminology:get'),
+  setUserTerminology: (rules: UserTermRule[]): Promise<UserTermRule[]> => ipcRenderer.invoke('reviewer:user-terminology:set', rules),
   getUserWords: (): Promise<string[]> => ipcRenderer.invoke('reviewer:user-words:get'),
   setUserWords: (words: string[]): Promise<string[]> => ipcRenderer.invoke('reviewer:user-words:set', words),
   selectProject: () => ipcRenderer.invoke('reviewer:select-project'),

@@ -74,6 +74,10 @@ afterEach(() => {
 describe('App', () => {
   beforeEach(() => {
     window.reviewer = {
+      getUserWords: vi.fn().mockResolvedValue([]),
+      setUserWords: vi.fn().mockImplementation(async words => words),
+      getUserTerminology: vi.fn().mockResolvedValue([]),
+      setUserTerminology: vi.fn().mockImplementation(async rules => rules),
       selectProject: vi.fn().mockResolvedValue({
         projectRoot: 'C:\\project',
         suggestedDocsRoot: 'C:\\project\\docs\\ru',

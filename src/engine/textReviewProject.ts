@@ -1,3 +1,4 @@
+import type {UserTermRule} from '../shared/userTerminology';
 import {readFile, realpath, stat} from 'node:fs/promises';
 import {isAbsolute, join, relative} from 'node:path';
 import {parseMarkdown} from './parser';
@@ -21,11 +22,11 @@ async function yieldToEventLoop(): Promise<void> {
   await new Promise<void>((resolve) => setImmediate(resolve));
 }
 
-async function reviewDocumentsWithYield(documents: ReturnType<typeof parseMarkdown>[], userWords: readonly string[]): Promise<Finding[]> {
+async function reviewDocumentsWithYield(documents: ReturnType<typeof parseMarkdown>[], userWords: readonly string[], userRules: readonly UserTermRule[]): Promise<Finding[]> {
   const findings: Finding[] = [];
 
   for (const document of documents) {
-    findings.push(...await reviewRussianSpelling([document], userWords));
+    findings.push(...await reviewRussianSpelling([document], userWords, userRules));
     await yieldToEventLoop();
   }
 
@@ -56,7 +57,7 @@ async function readSelectedMarkdownFile(docsRoot: string, relativePath: string):
   };
 }
 
-export async function reviewTextProject(projectRoot: string, docsRoot: string, userWords: readonly string[] = []): Promise<ReviewResult> {
+export async function reviewTextProject(projectRoot: string, docsRoot: string, userWords: readonly string[] = [], userRules: readonly UserTermRule[] = []): Promise<ReviewResult> {
   const resolved = await resolveProjectPaths(projectRoot, docsRoot);
   const scanResult = await scanMarkdownFiles(resolved.docsRoot);
   const documents = scanResult.files.map(parseMarkdown);
@@ -67,7 +68,7 @@ export async function reviewTextProject(projectRoot: string, docsRoot: string, u
 
   let findings: Finding[] = [];
   try {
-    findings = await reviewDocumentsWithYield(documents, userWords);
+    findings = await reviewDocumentsWithYield(documents, userWords, userRules);
   } catch (error) {
     diagnostics.push({
       source: 'rule',
@@ -91,6 +92,7 @@ export async function reviewTextFile(
   docsRoot: string,
   relativePath: string,
   userWords: readonly string[] = [],
+  userRules: readonly UserTermRule[] = [],
 ): Promise<FileReviewResult> {
   const resolved = await resolveProjectPaths(projectRoot, docsRoot);
   const file = await readSelectedMarkdownFile(resolved.docsRoot, relativePath);
@@ -98,7 +100,7 @@ export async function reviewTextFile(
   let findings: Finding[] = [];
 
   try {
-    findings = await reviewRussianSpelling([parseMarkdown(file)], userWords);
+    findings = await reviewRussianSpelling([parseMarkdown(file)], userWords, userRules);
   } catch (error) {
     diagnostics.push({
       source: 'rule',

@@ -1,3 +1,4 @@
+import type {UserTermRule} from '../shared/userTerminology';
 import type {ParsedDocument} from './parser';
 import {terminology, termVariants} from '../shared/terminology';
 import type {Finding} from './types';
@@ -32,7 +33,6 @@ async function getSpellChecker(): Promise<SpellChecker> {
 
 const TOKEN_PATTERN = /[\p{L}\p{N}_-]+/gu;
 const RUSSIAN_WORD_PATTERN = /^[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*$/u;
-const TERM_VARIANTS = new Map(termVariants.map((entry) => [entry.value.toLocaleLowerCase('ru-RU'), entry]));
 const UPPERCASE_ABBREVIATION = /^[А-ЯЁ]{2,}$/u;
 
 function blank(value: string): string {
@@ -93,10 +93,13 @@ function recommendationFor(_spell: SpellChecker, word: string): string {
   return `Проверьте написание слова «${word}».`;
 }
 
-export async function reviewRussianSpelling(documents: ParsedDocument[], userWords: readonly string[] = []): Promise<Finding[]> {
+export async function reviewRussianSpelling(documents: ParsedDocument[], userWords: readonly string[] = [], userRules: readonly UserTermRule[] = []): Promise<Finding[]> {
   const spell = await getSpellChecker();
   const findings: Finding[] = [];
-  const allowedWords = new Set(userWords.map((word) => word.toLocaleLowerCase('ru-RU')));
+  const variants = [...termVariants, ...userRules.map(rule => ({value: rule.variant, replacement: rule.replacement, category: 'terminology' as const}))]
+    .sort((a,b) => b.value.length - a.value.length)
+    .map(variant => ({...variant, pattern: new RegExp(`(?<![\\p{L}\\p{N}_-])${variant.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, '\\s+')}(?![\\p{L}\\p{N}_-])`, variant.value.toLocaleLowerCase('ru-RU') === variant.replacement.toLocaleLowerCase('ru-RU') ? 'gu' : 'giu')}));
+  const allowedWords = new Set([...userWords, ...userRules.flatMap(rule => rule.replacement.match(TOKEN_PATTERN) ?? [])].map(word => word.toLocaleLowerCase('ru-RU')));
 
   for (const document of documents) {
     const sourceLines = document.file.content.split(/\r?\n/);
@@ -105,26 +108,30 @@ export async function reviewRussianSpelling(documents: ParsedDocument[], userWor
       const prose = maskNonProse(analysisLine);
       const source = sourceLines[index] ?? analysisLine;
 
+      const occupied: {start: number; end: number}[] = [];
+      for (const variant of variants) {
+        for (const match of prose.matchAll(variant.pattern)) {
+          const start = match.index!;
+          const end = start + match[0].length;
+          if (occupied.some(span => start < span.end && end > span.start)) continue;
+          // Do not match a phrase across code or masked links/paths.
+          if (source.slice(start, end) !== match[0]) continue;
+          occupied.push({start, end});
+          findings.push({
+            ruleId: variant.category === 'style' ? 'terminology-style' : 'terminology-variant',
+            category: variant.category,
+            severity: 'warning', file: document.file.relativePath, line: index + 1,
+            title: variant.category === 'style' ? 'Нежелательный вариант термина' : 'Ошибка в термине',
+            message: `Найден вариант «${match[0]}».`, source,
+            recommendation: `Используйте «${variant.replacement}».`, highlights: [{start, end}],
+          });
+        }
+      }
       for (const match of prose.matchAll(TOKEN_PATTERN)) {
         const word = match[0];
         if (!shouldCheckWord(word)) continue;
         const start = match.index ?? 0;
-        const variant = TERM_VARIANTS.get(word.toLocaleLowerCase('ru-RU'));
-        if (variant) {
-          findings.push({
-            ruleId: variant.category === 'style' ? 'terminology-style' : 'terminology-variant',
-            category: variant.category,
-            severity: 'warning',
-            file: document.file.relativePath,
-            line: index + 1,
-            title: variant.category === 'style' ? 'Нежелательный вариант термина' : 'Ошибка в термине',
-            message: `Найден вариант «${word}».`,
-            source,
-            recommendation: `Используйте «${variant.replacement}».`,
-            highlights: [{start, end: start + word.length}],
-          });
-          continue;
-        }
+        if (occupied.some(span => start < span.end && start + word.length > span.start)) continue;
         if (allowedWords.has(word.toLocaleLowerCase('ru-RU')) || isCorrect(spell, word)) continue;
         findings.push({
           ruleId: 'russian-spelling',
@@ -142,5 +149,5 @@ export async function reviewRussianSpelling(documents: ParsedDocument[], userWor
     });
   }
 
-  return findings;
+  return findings.sort((a,b) => a.file.localeCompare(b.file) || a.line - b.line || (a.highlights?.[0].start ?? 0) - (b.highlights?.[0].start ?? 0));
 }
