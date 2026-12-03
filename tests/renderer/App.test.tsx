@@ -74,6 +74,10 @@ afterEach(() => {
 describe('App', () => {
   beforeEach(() => {
     window.reviewer = {
+      getUserWords: vi.fn().mockResolvedValue([]),
+      setUserWords: vi.fn(),
+      getUserTerminology: vi.fn().mockResolvedValue([]),
+      setUserTerminology: vi.fn(),
       selectProject: vi.fn().mockResolvedValue({
         projectRoot: 'C:\\project',
         suggestedDocsRoot: 'C:\\project\\docs\\ru',
@@ -81,6 +85,8 @@ describe('App', () => {
       selectDocsRoot: vi.fn().mockResolvedValue('C:\\project\\documentation\\manual'),
       reviewProject: vi.fn().mockResolvedValue(reviewResult),
       reviewFile: vi.fn().mockResolvedValue(refreshedGuideResult),
+      reviewTextProject: vi.fn().mockResolvedValue(reviewResult),
+      reviewTextFile: vi.fn().mockResolvedValue(refreshedGuideResult),
     };
   });
 
@@ -152,10 +158,10 @@ describe('App', () => {
     expect(screen.getByRole('button', {name: 'Информация 1'})).not.toBeDisabled();
   });
 
-  it('uses the russian product name and groups project actions in the header', () => {
+  it('groups project actions in the compact header', () => {
     render(<App />);
 
-    expect(screen.getByRole('heading', {name: 'ДокРевью'})).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'Выбрать проект'})).toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'Выбрать папку'})).toBeDisabled();
     expect(screen.getByRole('button', {name: 'Проверить проект'})).toHaveClass('primary-action');

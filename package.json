@@ -1,10 +1,12 @@
 {
   "name": "documentation-reviewer",
-  "version": "0.4.3",
+  "version": "0.7.0",
   "private": true,
   "description": "ДокРевью — локальный read-only ревьюер технической документации",
   "main": "./out/main/index.js",
   "scripts": {
+    "reviewer:typecheck": "tsc --noEmit",
+    "reviewer:smoke:dictionary": "electron tests/electron/dictionary.cjs",
     "reviewer:dev": "electron-vite build && electron .",
     "reviewer:build": "electron-vite build",
     "reviewer:test": "vitest run",
@@ -14,7 +16,9 @@
   },
   "dependencies": {
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "dictionary-ru": "^3.0.0",
+    "nspell": "^2.1.5"
   },
   "devDependencies": {
     "electron": "^43.4.0",
