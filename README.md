@@ -6,20 +6,26 @@
 
 ## Установка Windows и macOS
 
-Готовые пакеты версии **0.7.1** доступны в [релизе v0.7.1](https://github.com/fila09/documentation-reviewer/releases/tag/v0.7.1):
+Готовые пакеты версии **0.7.2** доступны в [релизе v0.7.2](https://github.com/fila09/documentation-reviewer/releases/tag/v0.7.2):
 
 | Система | Файл |
 | --- | --- |
-| Windows x64 | `DocReview-0.7.1-Windows-x64-Setup.exe` |
-| macOS Intel | `DocReview-0.7.1-macOS-x64.dmg` |
-| macOS Apple Silicon | `DocReview-0.7.1-macOS-arm64.dmg` |
-| Все установщики одним архивом | `DocReview-0.7.1-installers.zip` |
+| Windows x64 | `DocReview-0.7.2-Windows-x64-Setup.exe` |
+| macOS Intel | `DocReview-0.7.2-macOS-x64.dmg` |
+| macOS Apple Silicon | `DocReview-0.7.2-macOS-arm64.dmg` |
+| Все установщики одним архивом | `DocReview-0.7.2-installers.zip` |
 
 Windows: запустите EXE и следуйте указаниям установщика. macOS: откройте DMG для своего процессора и перенесите приложение в Applications. Node.js для установки готового приложения не требуется.
 
 Выпуск не подписан сертификатами Windows и Apple. Подробности установки, обновления и проверки контрольных сумм — в [инструкции](docs/INSTALLATION.md).
 
-### Новое в 0.7.1
+### Новое в 0.7.2
+
+Исправлены [ложные срабатывания #6](https://github.com/fila09/documentation-reviewer/issues/6): код и Markdown/YFM-таблицы исключаются из поиска повторов, а пробелы перед пунктуацией внутри кода не считаются ошибками. Обычный текст, ссылки, номера строк и подсветка сохраняются. Проверены код внутри списков и цитат, код с отступом, многострочный inline-код и окончания строк LF/CRLF.
+
+Пользовательские словари совместимы с 0.7.1; перенос данных не требуется. Подробности — в [заметках к выпуску](docs/RELEASE_NOTES.md).
+
+### Возможности, добавленные в 0.7.1
 
 Проверка русской орфографии и терминологии, пользовательские правила с рекомендуемым написанием и обновленный пользовательский словарь: слова-исключения слева, правила справа. Поиск, компактные формы, отмена удаления слов и адаптивные списки. [Заметки к выпуску](docs/RELEASE_NOTES.md).
 
@@ -229,7 +235,7 @@ npm run reviewer:test
 npm run reviewer:build
 ```
 
-Установщики собираются в [GitHub Actions](https://github.com/fila09/documentation-reviewer/actions/workflows/installer.yml) на Windows и macOS. Ручной запуск создает три скачиваемых артефакта. Публикация нового тега вида `v0.7.1` запускает тесты, проверку типов и сборку; после успеха всех трех платформ публикуются релиз, установщики, общий ZIP и SHA-256 суммы. Версия тега должна совпадать с `package.json`.
+Установщики собираются в [GitHub Actions](https://github.com/fila09/documentation-reviewer/actions/workflows/installer.yml) на Windows и macOS. Ручной запуск создает три скачиваемых артефакта. Публикация нового тега вида `v0.7.2` запускает тесты, проверку типов и сборку; после успеха всех трех платформ публикуются релиз, установщики, общий ZIP и SHA-256 суммы. Версия тега должна совпадать с `package.json`.
 
 ## Сборка расширения Visual Studio Code
 
@@ -280,4 +286,4 @@ Desktop-приложение и расширение Visual Studio Code испо
 
 ## Версия
 
-Текущая версия — **v0.7.1**. История изменений и установщики — в [GitHub Releases](https://github.com/fila09/documentation-reviewer/releases).
+Текущая версия — **v0.7.2**. История изменений и установщики — в [GitHub Releases](https://github.com/fila09/documentation-reviewer/releases).

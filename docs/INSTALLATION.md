@@ -1,15 +1,15 @@
-# Установка ДокРевью 0.7.1
+# Установка ДокРевью 0.7.2
 
-Готовые файлы: https://github.com/fila09/documentation-reviewer/releases/tag/v0.7.1
+Готовые файлы: https://github.com/fila09/documentation-reviewer/releases/tag/v0.7.2
 
 ## Windows
 
-Для Windows x64 запустите `DocReview-0.7.1-Windows-x64-Setup.exe` и следуйте указаниям установщика. Каталог установки можно выбрать.
+Для Windows x64 запустите `DocReview-0.7.2-Windows-x64-Setup.exe` и следуйте указаниям установщика. Каталог установки можно выбрать.
 
 ## macOS
 
-- Apple Silicon (M1 и новее): `DocReview-0.7.1-macOS-arm64.dmg`.
-- Intel: `DocReview-0.7.1-macOS-x64.dmg`.
+- Apple Silicon (M1 и новее): `DocReview-0.7.2-macOS-arm64.dmg`.
+- Intel: `DocReview-0.7.2-macOS-x64.dmg`.
 
 Откройте подходящий DMG и перенесите «ДокРевью» в «Программы» (Applications).
 
@@ -17,7 +17,7 @@
 
 ## Общий архив
 
-`DocReview-0.7.1-installers.zip` содержит все три установочных файла, эту инструкцию и лицензию русского словаря. Это архив установщиков: после распаковки выберите файл для вашей системы.
+`DocReview-0.7.2-installers.zip` содержит все три установочных файла, эту инструкцию и лицензию русского словаря. Это архив установщиков: после распаковки выберите файл для вашей системы.
 
 В `SHA256SUMS.txt` указаны контрольные суммы установщиков и архива. Проверьте сумму скачанного файла: `Get-FileHash -Algorithm SHA256 <файл>` в PowerShell или `shasum -a 256 <файл>` в macOS.
 
