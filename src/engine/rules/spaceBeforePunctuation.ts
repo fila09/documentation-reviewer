@@ -2,21 +2,6 @@ import type {ReviewRule} from './index';
 
 const pattern = /\s+[,.!?;:](?=\s|$)/u;
 
-function textSegmentsOutsideInlineCode(sourceLine: string): string[] {
-  const segments: string[] = [];
-  const pattern = /(`+)(.*?)\1/g;
-  let start = 0;
-
-  for (const match of sourceLine.matchAll(pattern)) {
-    const index = match.index ?? 0;
-    segments.push(sourceLine.slice(start, index));
-    start = index + match[0].length;
-  }
-
-  segments.push(sourceLine.slice(start));
-  return segments;
-}
-
 export const spaceBeforePunctuationRule: ReviewRule = {
   id: 'space-before-punctuation',
   run({documents}) {
@@ -27,7 +12,7 @@ export const spaceBeforePunctuationRule: ReviewRule = {
         if (!lineText) return [];
         const sourceLine = sourceLines[index] ?? lineText;
 
-        for (const segment of textSegmentsOutsideInlineCode(sourceLine)) {
+        for (const segment of document.proseSegments[index]) {
           if (!pattern.test(segment)) continue;
 
           return [{

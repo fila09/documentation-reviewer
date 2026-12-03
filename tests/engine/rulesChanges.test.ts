@@ -110,6 +110,15 @@ describe('duplicate-content', () => {
     expect(findings.map((finding) => finding.file).sort()).toEqual(['a.md', 'b.md', 'c.md']);
   });
 
+  it('keeps the original source snippet when ignoring inline code in duplicate prose (#6)', () => {
+    const paragraph = 'Эта подробная инструкция объясняет, как выполнить настройку `SELECT value ;` и проверить состояние компонента после сохранения всех необходимых параметров.';
+    const findings = duplicateRule().run({
+      documents: [doc('a.md', paragraph), doc('b.md', paragraph)], config: {undesirablePhrases: []},
+    });
+    expect(findings).toHaveLength(2);
+    expect(findings.map(finding => finding.source)).toEqual([paragraph, paragraph]);
+  });
+
   it('treats a long markdown list as one comparable block', () => {
     const list = [
       '1. Откройте страницу администрирования и перейдите к настройкам нужного компонента.',
@@ -125,7 +134,7 @@ describe('duplicate-content', () => {
     expect(findings).toHaveLength(2);
   });
 
-  it('treats a long fenced code block as one comparable block', () => {
+  it('ignores repeated fenced code blocks (#6)', () => {
     const code = [
       '```bash',
       'export DOCREVIEW_PROJECT=/opt/documentation/project',
@@ -139,7 +148,16 @@ describe('duplicate-content', () => {
       config: {undesirablePhrases: []},
     });
 
-    expect(findings).toHaveLength(2);
+    expect(findings).toHaveLength(0);
+  });
+
+  it.each([
+    '#|\n|| Заголовок | Описание ||\n|| Значение | ' + 'Подробное описание параметра. '.repeat(8) + ' ||\n|#',
+    '| Заголовок | Описание |\n| --- | --- |\n| Значение | ' + 'Подробное описание параметра. '.repeat(8) + ' |',
+    'Заголовок | Описание\n- | -\nЗначение | ' + 'Подробное описание параметра. '.repeat(8),
+    '    ' + 'SELECT value ; '.repeat(12),
+  ])('ignores repeated table syntax and contents (#6)', (table) => {
+    expect(duplicateRule().run({documents: [doc('a.md', table), doc('b.md', table)], config: {undesirablePhrases: []}})).toEqual([]);
   });
 
   it('ignores duplicate blocks shorter than 100 characters', () => {
