@@ -40,9 +40,9 @@ describe('text review', () => {
   beforeEach(() => {
     window.reviewer = {
       getUserWords: vi.fn().mockResolvedValue([]),
-      setUserWords: vi.fn().mockImplementation(async words => words),
+      setUserWords: vi.fn(),
       getUserTerminology: vi.fn().mockResolvedValue([]),
-      setUserTerminology: vi.fn().mockImplementation(async rules => rules),
+      setUserTerminology: vi.fn(),
       selectProject: vi.fn().mockResolvedValue({
         projectRoot: 'C:\\project',
         suggestedDocsRoot: 'C:\\project\\docs\\ru',

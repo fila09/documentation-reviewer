@@ -16,11 +16,11 @@ export interface DiagnosticData {
 
 const categoryLabels: Record<FindingCategory, string> = {
   structure: 'Структура',
-  text: 'Текст',
   style: 'Стиль',
   terminology: 'Терминология',
   markdown: 'Markdown',
   links: 'Ссылки',
+  text: 'Текст',
 };
 
 export function findingToDiagnosticData(

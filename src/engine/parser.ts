@@ -54,6 +54,17 @@ function markdownContainer(line: string): MarkdownContainer {
   return {text, quoteDepth, indentation, listIndent};
 }
 
+function crossesInlineBlockBoundary(fragment: string): boolean {
+  const contexts = fragment.split('\n').map(markdownContainer);
+  return contexts.slice(1).some(context => {
+    const text = context.text.trim();
+    return !text || context.listIndent !== null
+      || (context.quoteDepth > 0 && context.quoteDepth !== contexts[0].quoteDepth)
+      || /^#{1,6}(?:\s|$)/.test(text)
+      || /^(?:=+|-+|_{3,}|\*{3,})$/.test(text);
+  });
+}
+
 // Keep positions stable and keep text on either side of code in separate segments.
 function analysisContent(content: string): string {
   let fence: {marker: string; length: number; quoteDepth: number; listIndent: number | null} | null = null;
@@ -76,12 +87,13 @@ function analysisContent(content: string): string {
     }
     if (context.listIndent !== null) list = {indent: context.listIndent, quoteDepth: context.quoteDepth};
     else if (!isBlank && list && (context.indentation < list.indent || context.quoteDepth !== list.quoteDepth)) list = null;
-    if (match && !(match[1][0] === '`' && match[2].includes('`'))) {
+    const codeIndent = (list?.indent ?? 0) + 4;
+    const canOpenFence = tableDepth > 0 || context.listIndent !== null || context.indentation < codeIndent;
+    if (match && canOpenFence && !(match[1][0] === '`' && match[2].includes('`'))) {
       fence = {marker: match[1][0], length: match[1].length, quoteDepth: context.quoteDepth, listIndent: list?.indent ?? null};
       indentedCode = false;
       return '\0'.repeat(line.length);
     }
-    const codeIndent = (list?.indent ?? 0) + 4;
     if (!tableDepth && context.listIndent === null && context.indentation >= codeIndent && (previousBlank || indentedCode)) {
       indentedCode = true;
       previousBlank = false;
@@ -107,7 +119,8 @@ function analysisContent(content: string): string {
     const from = opening.index!;
     const to = runs[end].index! + runs[end][0].length;
     // A code span cannot cross a masked block or a paragraph boundary.
-    if (blockMasked.slice(from, to).includes('\0') || /\n\s*\n/.test(blockMasked.slice(from, to))) continue;
+    const lineStart = blockMasked.lastIndexOf('\n', from - 1) + 1;
+    if (blockMasked.slice(from, to).includes('\0') || crossesInlineBlockBoundary(blockMasked.slice(lineStart, to))) continue;
     for (let n = from; n < to; n++) if (chars[n] !== '\n') chars[n] = '\0';
     i = end;
   }

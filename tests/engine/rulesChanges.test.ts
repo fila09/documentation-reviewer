@@ -110,6 +110,15 @@ describe('duplicate-content', () => {
     expect(findings.map((finding) => finding.file).sort()).toEqual(['a.md', 'b.md', 'c.md']);
   });
 
+  it('keeps the original source snippet when ignoring inline code in duplicate prose (#6)', () => {
+    const paragraph = 'Эта подробная инструкция объясняет, как выполнить настройку `SELECT value ;` и проверить состояние компонента после сохранения всех необходимых параметров.';
+    const findings = duplicateRule().run({
+      documents: [doc('a.md', paragraph), doc('b.md', paragraph)], config: {undesirablePhrases: []},
+    });
+    expect(findings).toHaveLength(2);
+    expect(findings.map(finding => finding.source)).toEqual([paragraph, paragraph]);
+  });
+
   it('treats a long markdown list as one comparable block', () => {
     const list = [
       '1. Откройте страницу администрирования и перейдите к настройкам нужного компонента.',

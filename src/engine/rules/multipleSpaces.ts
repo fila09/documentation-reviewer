@@ -2,8 +2,6 @@ import type {ReviewRule} from './index';
 
 const pattern = /\S {2,}\S/u;
 
-
-
 function isTableRow(line: string): boolean {
   const trimmed = line.trim();
   return trimmed.startsWith('|') && trimmed.endsWith('|');

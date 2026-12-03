@@ -120,6 +120,13 @@ function markdownContainer(line) {
   indentation += text.match(/^ */)[0].length;
   return { text, quoteDepth, indentation, listIndent };
 }
+function crossesInlineBlockBoundary(fragment) {
+  const contexts = fragment.split("\n").map(markdownContainer);
+  return contexts.slice(1).some((context) => {
+    const text = context.text.trim();
+    return !text || context.listIndent !== null || context.quoteDepth > 0 && context.quoteDepth !== contexts[0].quoteDepth || /^#{1,6}(?:\s|$)/.test(text) || /^(?:=+|-+|_{3,}|\*{3,})$/.test(text);
+  });
+}
 function analysisContent(content) {
   let fence = null;
   let list = null;
@@ -140,12 +147,13 @@ function analysisContent(content) {
     }
     if (context.listIndent !== null) list = { indent: context.listIndent, quoteDepth: context.quoteDepth };
     else if (!isBlank && list && (context.indentation < list.indent || context.quoteDepth !== list.quoteDepth)) list = null;
-    if (match && !(match[1][0] === "`" && match[2].includes("`"))) {
+    const codeIndent = (list?.indent ?? 0) + 4;
+    const canOpenFence = tableDepth > 0 || context.listIndent !== null || context.indentation < codeIndent;
+    if (match && canOpenFence && !(match[1][0] === "`" && match[2].includes("`"))) {
       fence = { marker: match[1][0], length: match[1].length, quoteDepth: context.quoteDepth, listIndent: list?.indent ?? null };
       indentedCode = false;
       return "\0".repeat(line.length);
     }
-    const codeIndent = (list?.indent ?? 0) + 4;
     if (!tableDepth && context.listIndent === null && context.indentation >= codeIndent && (previousBlank || indentedCode)) {
       indentedCode = true;
       previousBlank = false;
@@ -169,7 +177,8 @@ function analysisContent(content) {
     if (end === runs.length) continue;
     const from = opening.index;
     const to = runs[end].index + runs[end][0].length;
-    if (blockMasked.slice(from, to).includes("\0") || /\n\s*\n/.test(blockMasked.slice(from, to))) continue;
+    const lineStart = blockMasked.lastIndexOf("\n", from - 1) + 1;
+    if (blockMasked.slice(from, to).includes("\0") || crossesInlineBlockBoundary(blockMasked.slice(lineStart, to))) continue;
     for (let n = from; n < to; n++) if (chars[n] !== "\n") chars[n] = "\0";
     i = end;
   }
@@ -634,22 +643,20 @@ var fencePattern = /^\s{0,3}(`{3,}|~{3,})/;
 function normalizeText(value) {
   return value.trim().replace(/\s+/g, " ");
 }
-function firstVisibleLine(lines) {
-  return lines.find((line) => line.trim().length > 0)?.trim() ?? "";
-}
-function makeBlock(document, startLine, sourceLines, normalizedValue) {
-  const source = sourceLines.join("\n").trim();
-  const normalized = normalizedValue ?? normalizeText(source);
+function makeBlock(document, startLine, analysisLines, originalLines) {
+  const source = analysisLines.join("\n").trim();
+  const normalized = normalizeText(source);
   if (normalized.length < MIN_DUPLICATE_LENGTH) return null;
   if (includePattern.test(source)) return null;
   return {
     file: document.file.relativePath,
     line: startLine,
-    source: firstVisibleLine(sourceLines),
+    source: originalLines[startLine - 1].trim(),
     normalized
   };
 }
 function extractBlocks(document) {
+  const originalLines = document.file.content.split(/\r?\n/);
   let tableDepth = 0;
   const tableLines = /* @__PURE__ */ new Set();
   document.lines.forEach((line, index2) => {
@@ -688,7 +695,7 @@ function extractBlocks(document) {
         }
         break;
       }
-      const block2 = makeBlock(document, start2 + 1, sourceLines2);
+      const block2 = makeBlock(document, start2 + 1, sourceLines2, originalLines);
       if (block2) blocks.push(block2);
       continue;
     }
@@ -702,7 +709,7 @@ function extractBlocks(document) {
       sourceLines.push(current);
       index += 1;
     }
-    const block = makeBlock(document, start + 1, sourceLines);
+    const block = makeBlock(document, start + 1, sourceLines, originalLines);
     if (block) blocks.push(block);
     if (sourceLines.length === 0) index += 1;
   }
@@ -846,11 +853,11 @@ async function reviewProject(projectRoot, docsRoot) {
 // extensions/vscode/src/diagnostics.ts
 var categoryLabels = {
   structure: "\u0421\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430",
-  text: "\u0422\u0435\u043A\u0441\u0442",
   style: "\u0421\u0442\u0438\u043B\u044C",
   terminology: "\u0422\u0435\u0440\u043C\u0438\u043D\u043E\u043B\u043E\u0433\u0438\u044F",
   markdown: "Markdown",
-  links: "\u0421\u0441\u044B\u043B\u043A\u0438"
+  links: "\u0421\u0441\u044B\u043B\u043A\u0438",
+  text: "\u0422\u0435\u043A\u0441\u0442"
 };
 function findingToDiagnosticData(finding, actualLine = finding.source) {
   const editorLine = Math.max(0, finding.line - 1);

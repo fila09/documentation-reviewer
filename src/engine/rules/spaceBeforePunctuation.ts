@@ -2,8 +2,6 @@ import type {ReviewRule} from './index';
 
 const pattern = /\s+[,.!?;:](?=\s|$)/u;
 
-
-
 export const spaceBeforePunctuationRule: ReviewRule = {
   id: 'space-before-punctuation',
   run({documents}) {

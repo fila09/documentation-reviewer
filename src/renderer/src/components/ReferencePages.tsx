@@ -1,33 +1,14 @@
-import {UserTerminologyEditor} from './UserTerminologyEditor';
-import type {UserTermRule} from '../../../shared/userTerminology';
-import type {TermEntry} from '../../../shared/terminology';
-import {useEffect, useMemo, useState} from 'react';
+import {useMemo, useState} from 'react';
 import {reviewRules, terminology} from '../data/terminology';
 
 export function TerminologyPage() {
-  const [userRules, setUserRules] = useState<UserTermRule[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState('');
-  useEffect(() => {
-    let active = true;
-    void window.reviewer.getUserTerminology().then(rules => {if (active) {setUserRules(rules); setLoaded(true);}})
-      .catch(cause => {if (active) setLoadError(String(cause));});
-    return () => {active = false;};
-  }, []);
-  const entries = useMemo(() => {
-    const result: TermEntry[] = [...terminology];
-    for (const rule of userRules) {
-      if (!result.some(item => item.term === rule.term)) result.push({term:rule.term, kind:'Рекомендуемый', category:'Пользовательский', definition:'Собственное терминологическое правило.', preferred:rule.replacement});
-    }
-    return result;
-  }, [userRules]);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('all');
   const [selected, setSelected] = useState(terminology[0].term);
-  const matches = useMemo(() => entries.filter((item) =>
+  const matches = useMemo(() => terminology.filter((item) =>
     (kind === 'all' || item.kind === kind)
-    && [item.term, item.definition, item.variants ?? '', item.category, ...userRules.filter(rule => rule.term === item.term).flatMap(rule => [rule.variant,rule.replacement])].join(' ').toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru').trim()),
-  ), [query, kind, entries, userRules]);
+    && [item.term, item.definition, item.variants ?? '', item.category].join(' ').toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru').trim()),
+  ), [query, kind]);
   const current = matches.find((item) => item.term === selected) ?? matches[0];
 
   return <section className="reference-page" aria-label="Словарь терминов">
@@ -55,12 +36,10 @@ export function TerminologyPage() {
           <p>{current.definition}</p>
           <h4>Рекомендуемое написание</h4><p>{current.preferred}</p>
           {current.variants && <><h4>Нежелательные или ошибочные варианты</h4><p>{current.variants}</p></>}
-          {userRules.some(rule => rule.term === current.term) && <><h4>Пользовательские дополнения</h4><ul>{userRules.filter(rule => rule.term === current.term).map(rule => <li key={rule.id}>{rule.variant} → {rule.replacement}</li>)}</ul></>}
           {current.note && <p className="reference-note">{current.note}</p>}
         </> : <p className="reference-muted">Выберите термин из списка.</p>}
       </article>
     </div>
-    <UserTerminologyEditor rules={userRules} onChange={setUserRules} selectedTerm={current?.term ?? terminology[0].term} loaded={loaded} loadError={loadError} />
   </section>;
 }
 

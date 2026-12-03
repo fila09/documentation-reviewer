@@ -19,18 +19,14 @@ function normalizeText(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
 }
 
-function firstVisibleLine(lines: string[]): string {
-  return lines.find((line) => line.trim().length > 0)?.trim() ?? '';
-}
-
 function makeBlock(
   document: ParsedDocument,
   startLine: number,
-  sourceLines: string[],
-  normalizedValue?: string,
+  analysisLines: string[],
+  originalLines: string[],
 ): ComparableBlock | null {
-  const source = sourceLines.join('\n').trim();
-  const normalized = normalizedValue ?? normalizeText(source);
+  const source = analysisLines.join('\n').trim();
+  const normalized = normalizeText(source);
 
   if (normalized.length < MIN_DUPLICATE_LENGTH) return null;
   if (includePattern.test(source)) return null;
@@ -38,12 +34,13 @@ function makeBlock(
   return {
     file: document.file.relativePath,
     line: startLine,
-    source: firstVisibleLine(sourceLines),
+    source: originalLines[startLine - 1].trim(),
     normalized,
   };
 }
 
 function extractBlocks(document: ParsedDocument): ComparableBlock[] {
+  const originalLines = document.file.content.split(/\r?\n/);
   let tableDepth = 0;
   const tableLines = new Set<number>();
   document.lines.forEach((line, index) => {
@@ -92,7 +89,7 @@ function extractBlocks(document: ParsedDocument): ComparableBlock[] {
         break;
       }
 
-      const block = makeBlock(document, start + 1, sourceLines);
+      const block = makeBlock(document, start + 1, sourceLines, originalLines);
       if (block) blocks.push(block);
       continue;
     }
@@ -117,7 +114,7 @@ function extractBlocks(document: ParsedDocument): ComparableBlock[] {
       index += 1;
     }
 
-    const block = makeBlock(document, start + 1, sourceLines);
+    const block = makeBlock(document, start + 1, sourceLines, originalLines);
     if (block) blocks.push(block);
 
     if (sourceLines.length === 0) index += 1;

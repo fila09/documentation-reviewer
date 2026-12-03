@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import type {FormEvent} from 'react';
+import {UserTerminologyEditor} from './UserTerminologyEditor';
 
 const VALID_WORD = /^[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)*$/u;
 
@@ -15,7 +16,9 @@ export function UserDictionaryPage() {
   const matches = [...words].sort((a,b) => a.localeCompare(b, 'ru')).filter(word => word.includes(query.trim().toLocaleLowerCase('ru-RU')));
 
   useEffect(() => {
-    void window.reviewer.getUserWords().then(words => {setWords(words); setLoaded(true);}).catch((cause: unknown) => setError(String(cause)));
+    let active = true;
+    void window.reviewer.getUserWords().then(words => {if (active) {setWords(words); setLoaded(true);}}).catch((cause: unknown) => {if (active) setError(String(cause));});
+    return () => {active = false;};
   }, []);
 
   async function save(next: string[]): Promise<boolean> {
@@ -35,6 +38,7 @@ export function UserDictionaryPage() {
 
   async function addWord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (disabled) return;
     const word = input.trim().toLocaleLowerCase('ru-RU');
     if (!VALID_WORD.test(word) || word.length > 80) {
       setError('Введите одно русское слово (можно через дефис).');
@@ -49,7 +53,11 @@ export function UserDictionaryPage() {
 
   return <section className="reference-page" aria-label="Пользовательский словарь">
     <h2>Пользовательский словарь</h2>
-    <p className="reference-muted">Добавленные слова не будут считаться опечатками при следующей проверке текста. Словоформы добавляются отдельно. Словарь хранится в настройках приложения, не в проекте.</p>
+    <p className="reference-muted">Правила и слова-исключения хранятся в настройках приложения, не в проекте.</p>
+    <div className="dictionary-columns">
+    <section className="dictionary-column" aria-label="Слова-исключения">
+    <h3>Слова-исключения</h3>
+    <p className="reference-muted">Добавленные слова не будут считаться опечатками при следующей проверке текста. Словоформы добавляются отдельно.</p>
     <form className="reference-controls" onSubmit={addWord}>
       <input aria-label="Новое слово" placeholder="Например, датакаталоге" value={input} onChange={(event) => setInput(event.target.value)} disabled={disabled} />
       <button type="submit" disabled={disabled}>Добавить</button>
@@ -62,6 +70,7 @@ export function UserDictionaryPage() {
       if (await save([...new Set([...words, word])])) setDeleted(items => items.slice(0, -1));
     }}>Отменить удаление</button></p>}
     <ul className="user-dictionary-list" aria-label="Слова пользователя">
+      {!loaded && !error && <li className="reference-muted">Загрузка слов…</li>}
       {loaded && matches.length === 0 && <li className="reference-muted">{words.length ? 'Слова не найдены.' : 'Словарь пока пуст.'}</li>}
       {matches.map((word) => <li className="user-dictionary-row" key={word}>
         <span>{word}</span>
@@ -70,5 +79,8 @@ export function UserDictionaryPage() {
         }}>×</button>
       </li>)}
     </ul>
+    </section>
+    <UserTerminologyEditor />
+    </div>
   </section>;
 }

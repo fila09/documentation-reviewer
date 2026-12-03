@@ -16,8 +16,8 @@ const baseFinding: Finding = {
 };
 
 describe('findingToDiagnosticData', () => {
-  it('labels text findings for the spelling category', () => {
-    expect(findingToDiagnosticData({...baseFinding, category: 'text'}).message).toContain('Текст');
+  it('labels spelling findings as text', () => {
+    expect(findingToDiagnosticData({...baseFinding, category:'text'}).message).toContain('Текст');
   });
   it('converts the one-based line and highlight to a zero-based editor range', () => {
     const result = findingToDiagnosticData(baseFinding, '    Используйте dс01.');
