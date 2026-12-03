@@ -55,7 +55,6 @@ export function UserDictionaryPage() {
     <h2>Пользовательский словарь</h2>
     <p className="reference-muted">Правила и слова-исключения хранятся в настройках приложения, не в проекте.</p>
     <div className="dictionary-columns">
-    <UserTerminologyEditor />
     <section className="dictionary-column" aria-label="Слова-исключения">
     <h3>Слова-исключения</h3>
     <p className="reference-muted">Добавленные слова не будут считаться опечатками при следующей проверке текста. Словоформы добавляются отдельно.</p>
@@ -81,6 +80,7 @@ export function UserDictionaryPage() {
       </li>)}
     </ul>
     </section>
+    <UserTerminologyEditor />
     </div>
   </section>;
 }

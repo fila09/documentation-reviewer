@@ -41,20 +41,24 @@ export function UserTerminologyEditor() {
     // Keep the existing storage contract and legacy metadata; no term selection in the UI.
     const rule: UserTermRule = {id: previous?.id ?? crypto.randomUUID(), term: previous?.term ?? replacement.trim(), variant, replacement};
     const next = editing ? rules.map(item => item.id === editing ? rule : item) : [...rules, rule];
-    if (await persist(next)) {reset(); setNotice('Правило сохранено. Оно применяется при следующей проверке текста.');}
+    if (await persist(next)) {reset(); setNotice('Правило сохранено.');}
   }
 
   return <section className="dictionary-column user-terminology" aria-label="Нежелательные термины">
     <h3>Нежелательные термины</h3>
     <p className="reference-muted">Укажите ошибочное или нежелательное написание и его замену. Правила применяются при следующей проверке текста.</p>
     {error && <p role="alert" className="error-banner">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
     <form className="term-rule-form" onSubmit={submit}>
-      <label>Нежелательный вариант<input aria-label="Нежелательный вариант" placeholder="Например, керберезация" maxLength={160} disabled={disabled} value={variant} onChange={event => setVariant(event.target.value)} /></label>
-      <label>Рекомендуемое написание<input aria-label="Рекомендуемое написание" placeholder="Например, керберизация" maxLength={160} disabled={disabled} value={replacement} onChange={event => setReplacement(event.target.value)} /></label>
-      <div className="term-rule-actions"><button type="submit" disabled={disabled}>{editing ? 'Сохранить правило' : 'Добавить правило'}</button>
-        {editing && <button type="button" disabled={disabled} onClick={() => {reset(); setError(''); setNotice('');}}>Отменить редактирование</button>}</div>
+      <div className="reference-controls">
+        <input aria-label="Нежелательный вариант" title="Нежелательный вариант" placeholder="Нежелательный вариант" maxLength={160} disabled={disabled} value={variant} onChange={event => setVariant(event.target.value)} />
+      </div>
+      <div className="reference-controls">
+        <input aria-label="Рекомендуемое написание" title="Рекомендуемое написание" placeholder="Рекомендуемое написание" maxLength={160} disabled={disabled} value={replacement} onChange={event => setReplacement(event.target.value)} />
+        <button type="submit" aria-label={editing ? 'Сохранить правило' : 'Добавить правило'} disabled={disabled}>{editing ? 'Сохранить' : 'Добавить'}</button>
+      </div>
+      {editing && <div className="term-rule-actions"><button type="button" disabled={disabled} onClick={() => {reset(); setError(''); setNotice('');}}>Отменить редактирование</button></div>}
     </form>
+    {notice && <p role="status">{notice}</p>}
     <p className="reference-muted">Точные слова и фразы, без учета регистра. Если исправляется только регистр, учитывается точное написание. Словоформы добавляйте отдельно.</p>
     <p className="reference-muted" role="status">Правил: {rules.length}</p>
     <ul className="user-term-rules" aria-label="Сохраненные пользовательские правила">

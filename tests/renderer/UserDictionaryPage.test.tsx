@@ -20,10 +20,10 @@ beforeEach(() => {
 
 it('shows two sections with exactly two rule fields and preserves legacy metadata through CRUD and reopening', async () => {
   const view = render(<UserDictionaryPage />);
-  const left = screen.getByRole('region', {name:'Нежелательные термины'});
-  const right = screen.getByRole('region', {name:'Слова-исключения'});
+  const left = screen.getByRole('region', {name:'Слова-исключения'});
+  const right = screen.getByRole('region', {name:'Нежелательные термины'});
   expect(left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(within(left).getAllByRole('textbox')).toHaveLength(2);
+  expect(within(right).getAllByRole('textbox')).toHaveLength(2);
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', {name:'Редактировать вариант керберезация'}));
@@ -31,6 +31,8 @@ it('shows two sections with exactly two rule fields and preserves legacy metadat
   fireEvent.click(screen.getByRole('button', {name:'Сохранить правило'}));
   await waitFor(() => expect(rules[0]).toEqual({id:'legacy', term:'Старое название', variant:'керберезация', replacement:'аутентификация Kerberos'}));
   await waitFor(() => expect(screen.getByLabelText('Нежелательный вариант')).toHaveValue(''));
+  expect(within(right).getByText('Правило сохранено.')).toBeInTheDocument();
+  expect(within(right).queryByText(/Оно применяется/)).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Нежелательный вариант'), {target:{value:'Data WareHouse'}});
   fireEvent.change(screen.getByLabelText('Рекомендуемое написание'), {target:{value:'Data Warehouse'}});
   fireEvent.click(screen.getByRole('button', {name:'Добавить правило'}));

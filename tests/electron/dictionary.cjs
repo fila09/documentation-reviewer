@@ -100,11 +100,17 @@ let temporary;
             const style = getComputedStyle(list);
             const page = document.querySelector('.reference-page');
             const columns = document.querySelector('.dictionary-columns');
-            const left = document.querySelector('[aria-label="Нежелательные термины"]').getBoundingClientRect();
-            const right = document.querySelector('[aria-label="Слова-исключения"]').getBoundingClientRect();
+            const left = document.querySelector('[aria-label="Слова-исключения"]').getBoundingClientRect();
+            const right = document.querySelector('[aria-label="Нежелательные термины"]').getBoundingClientRect();
+            const wordInput = document.querySelector('[aria-label="Новое слово"]').getBoundingClientRect();
+            const variant = document.querySelector('[aria-label="Нежелательный вариант"]').getBoundingClientRect();
+            const replacement = document.querySelector('[aria-label="Рекомендуемое написание"]').getBoundingClientRect();
+            const submit = document.querySelector('.term-rule-form button[type="submit"]').getBoundingClientRect();
             const clippedRows = [...list.children].some(row => row.scrollWidth > row.clientWidth);
             return {width:innerWidth,columns:getComputedStyle(columns).gridTemplateColumns.split(' ').length,maxHeight:style.maxHeight,overflowY:style.overflowY,
               leftBeforeRight:left.x < right.x, stacked:left.y < right.y, clippedRows,
+              sameInputHeight:variant.height === wordInput.height && replacement.height === wordInput.height,
+              compactForm:submit.x > replacement.x && Math.abs(submit.y - replacement.y) < 1,
               horizontalOverflow:page.scrollWidth > page.clientWidth, count:list.children.length};
           })()`);
           assert.equal(layout.maxHeight,'none');
@@ -112,6 +118,8 @@ let temporary;
           assert.equal(layout.horizontalOverflow,false);
           assert.equal(layout.clippedRows,false);
           assert.equal(layout.columns,width === 520 ? 1 : 2);
+          assert.equal(layout.sameInputHeight,true);
+          if (width > 720) assert.equal(layout.compactForm,true);
           assert.ok(width === 520 ? layout.stacked : layout.leftBeforeRight);
           layouts.push(layout);
           await run(`document.querySelector('.reference-page').scrollTop = 0`);
