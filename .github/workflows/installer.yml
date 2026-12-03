@@ -2,6 +2,22 @@ name: Build desktop installers
 
 on:
   workflow_dispatch:
+    inputs:
+      source_tag:
+        description: 'Existing release tag to build (empty: selected branch)'
+        type: string
+        default: ''
+      macos_runner:
+        description: 'macOS build host (Intel is a fallback for ARM runner shortages)'
+        type: choice
+        options:
+          - macos-latest
+          - macos-15-intel
+        default: macos-latest
+      publish_release:
+        description: 'Publish the existing source tag after all installers pass'
+        type: boolean
+        default: false
   push:
     tags:
       - 'v[0-9]*'
@@ -21,24 +37,30 @@ jobs:
             label: Windows x64
             artifact: docreview-windows-x64
             args: --win nsis --x64
-          - os: macos-latest
+          - os: ${{ inputs.macos_runner || 'macos-latest' }}
             label: macOS Intel
             artifact: docreview-macos-intel
             args: --mac dmg --x64
-          - os: macos-latest
+            binary_arch: x86_64
+          - os: ${{ inputs.macos_runner || 'macos-latest' }}
             label: macOS Apple Silicon
             artifact: docreview-macos-arm
             args: --mac dmg --arm64
+            binary_arch: arm64
 
     steps:
       - name: Checkout selected branch
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_tag || github.ref }}
 
       - name: Verify release version
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.publish_release
+        env:
+          RELEASE_TAG: ${{ inputs.source_tag || github.ref_name }}
         shell: bash
         run: |
-          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          test "$RELEASE_TAG" = "v$(node -p "require('./package.json').version")"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -76,15 +98,31 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Verify macOS application architecture
+        if: runner.os == 'macOS'
+        env:
+          EXPECTED_ARCH: ${{ matrix.binary_arch }}
+        shell: bash
+        run: |
+          binary=$(find release -type f -path '*/Contents/MacOS/ДокРевью' -print -quit)
+          test -n "$binary"
+          actual=$(lipo -archs "$binary")
+          echo "Application architecture: $actual"
+          test "$actual" = "$EXPECTED_ARCH"
+
   release:
     name: Publish installers and installation archive
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.publish_release
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.source_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_tag || github.ref }}
 
       - name: Download all three installers
         uses: actions/download-artifact@v4
@@ -97,7 +135,7 @@ jobs:
         shell: bash
         run: |
           version=$(node -p "require('./package.json').version")
-          test "$GITHUB_REF_NAME" = "v$version"
+          test "$RELEASE_TAG" = "v$version"
           test -s "installers/DocReview-$version-Windows-x64-Setup.exe"
           test -s "installers/DocReview-$version-macOS-x64.dmg"
           test -s "installers/DocReview-$version-macOS-arm64.dmg"
@@ -113,5 +151,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create "$GITHUB_REF_NAME" installers/*.exe installers/*.dmg installers/*.zip installers/SHA256SUMS.txt \
-            --verify-tag --title "ДокРевью $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md
+          gh release create "$RELEASE_TAG" installers/*.exe installers/*.dmg installers/*.zip installers/SHA256SUMS.txt \
+            --verify-tag --title "ДокРевью $RELEASE_TAG" --notes-file docs/RELEASE_NOTES.md
